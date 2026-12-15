@@ -1,5 +1,4 @@
-# stm32f407_drivers
-Bare-metal peripheral drivers (GPIO, SPI, I2C, UART) for STM32F407G-DISC1
+
 # STM32F407G-DISC1 Bare-Metal Peripheral Drivers
 
 ![MCU](https://img.shields.io/badge/MCU-STM32F407VGT6-blue)
@@ -7,19 +6,25 @@ Bare-metal peripheral drivers (GPIO, SPI, I2C, UART) for STM32F407G-DISC1
 ![Language](https://img.shields.io/badge/Language-C%20(Register--Level)-orange)
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20HAL%20%2F%20Bare--Metal-green)
 
-A complete, register-level embedded peripheral driver suite written from scratch in C for the **STM32F407VGT6** microcontroller on the **STM32F407G-DISC1** Discovery board. Built directly on memory-mapped register structures (`stm32f407xx.h`) with direct ARM Cortex-M4 NVIC register control—zero ST HAL or Standard Peripheral Library dependencies.
+A complete, register-level embedded peripheral driver suite written from scratch in C for the **STM32F407VGT6** microcontroller on the **STM32F407G-DISC1 Discovery board**.
+
+Built directly on memory-mapped peripheral registers using custom register definitions (`stm32f407xx.h`) and direct ARM Cortex-M4 NVIC register control.
+
+**No STM32 HAL or Standard Peripheral Library dependencies.**
 
 ---
 
 ## Table of Contents
-- [Repository Architecture](#repository-architecture)
-- [MCU Device Layer (`stm32f407xx.h`)](#mcu-device-layer-stm32f407xxh)
-- [RCC Clock Driver (`stm32f407xx_rcc_driver`)](#rcc-clock-driver-stm32f407xx_rcc_driver)
-- [GPIO & EXTI Driver (`stm32f407xx_gpio_driver`)](#gpio--exti-driver-stm32f407xx_gpio_driver)
-- [SPI Driver (`stm32f407xx_spi_driver`)](#spi-driver-stm32f407xx_spi_driver)
-- [I2C Driver (`stm32f407xx_i2c_driver`)](#i2c-driver-stm32f407xx_i2c_driver)
-- [USART / UART Driver (`stm32f407xx_usart_driver`)](#usart--uart-driver-stm32f407xx_usart_driver)
-- [Quick-Start Integration & Examples](#quick-start-integration--examples)
+
+1. [Repository Architecture](#repository-architecture)
+2. [MCU Device Layer](#1-mcu-device-layer)
+3. [RCC Clock Driver](#2-rcc-clock-driver)
+4. [GPIO and EXTI Driver](#3-gpio-and-exti-driver)
+5. [SPI Driver](#4-spi-driver)
+6. [I2C Driver](#5-i2c-driver)
+7. [USART / UART Driver](#6-usart--uart-driver)
+8. [Quick-Start Integration](#quick-start-integration)
+9. [Example Application](#example-application)
 
 ---
 
@@ -27,125 +32,563 @@ A complete, register-level embedded peripheral driver suite written from scratch
 
 ```text
 Drivers/
+│
 ├── Inc/
-│   ├── stm32f407xx.h               # Memory map, peripheral register structs, clock macros, NVIC & IRQ definitions
-│   ├── stm32f407xx_rcc_driver.h    # Runtime APB1 (PCLK1) & APB2 (PCLK2) clock frequency query prototypes
-│   ├── stm32f407xx_gpio_driver.h   # GPIO pin/handle structures, mode/speed/AF macros & API prototypes
-│   ├── stm32f407xx_spi_driver.h    # SPI config/handle structures, bus/frame/clock macros & API prototypes
-│   ├── stm32f407xx_i2c_driver.h    # I2C config/handle structures, SM/FM speed macros & API prototypes
-│   └── stm32f407xx_usart_driver.h  # USART/UART config/handle structures, baud/framing macros & API prototypes
+│   ├── stm32f407xx.h
+│   ├── stm32f407xx_rcc_driver.h
+│   ├── stm32f407xx_gpio_driver.h
+│   ├── stm32f407xx_spi_driver.h
+│   ├── stm32f407xx_i2c_driver.h
+│   └── stm32f407xx_usart_driver.h
+│
 └── Src/
-    ├── stm32f407xx_rcc_driver.c    # RCC_CFGR clock source (HSI/HSE/PLL) & AHB/APB1/APB2 prescaler decoding
-    ├── stm32f407xx_gpio_driver.c   # Port clock control, MODER/OTYPER/OSPEEDR/PUPDR/AFR, SYSCFG EXTI & NVIC
-    ├── stm32f407xx_spi_driver.c    # Master/Slave SPI, 8/16-bit DFF, NSS/SSI/SSOE & TXE/RXNE/OVR IRQ engine
-    ├── stm32f407xx_i2c_driver.c    # Standard/Fast mode CCR & TRISE setup, 7-bit addressing, EV/ER IRQ handlers
-    └── stm32f407xx_usart_driver.c  # Fractional baud rate generator (OVER8/16), polling & interrupt TX/RX
-
-## MCU Device Layer (`stm32f407xx.h`)
-
-Defines the foundational hardware abstraction layer directly from the **STM32F407 Reference Manual (RM0090)**:
-
-* **ARM Cortex-M4 NVIC Registers:** Direct pointers to `NVIC_ISER0`–`ISER3` (`0xE000E100`), `NVIC_ICER0`–`ICER3` (`0xE000E180`), and `NVIC_PR_BASE_ADDR` (`0xE000E400`) with `NO_OF_PR_IMPLEMENTED = 4` priority bits and `NVIC_IRQ_PRI0`–`NVIC_IRQ_PRI15` macros.
-* **Memory & Bus Map:** Base addresses for Main Flash (`0x08000000`), SRAM1 (`0x20000000`), SRAM2 (`0x2001C000`), System ROM (`0x1FFF0000`), `APB1`, `APB2`, `AHB1`, and `AHB2`.
-* **Peripheral Register Structures (`*_RegDef_t`):** `volatile` memory-mapped register structs for `GPIOA`–`GPIOI`, `RCC`, `EXTI`, `SYSCFG`, `SPI1`–`SPI4`, `I2C1`–`I2C3`, and `USART1`–`USART3` / `UART4`–`UART5` / `USART6`.
-* **Clock Control & IRQ Definitions:** `*_PCLK_EN()` / `*_PCLK_DI()` macros for all supported peripherals, `GPIO_BASEADDR_TO_CODE(x)` port-to-EXTI mapper, vector table IRQ numbers (`IRQNO_EXTI0` through `IRQNO_USART6`), and register bit-position macros.
+    ├── stm32f407xx_rcc_driver.c
+    ├── stm32f407xx_gpio_driver.c
+    ├── stm32f407xx_spi_driver.c
+    ├── stm32f407xx_i2c_driver.c
+    └── stm32f407xx_usart_driver.c
+```
 
 ---
 
-## RCC Clock Driver (`stm32f407xx_rcc_driver`)
+# 1. MCU Device Layer
 
-Dynamically resolves peripheral bus frequencies at runtime by reading `RCC->CFGR` (`SWS` clock source bits `[3:2]` for `16 MHz` HSI, `8 MHz` HSE, or `PLLCLK` decoded from `RCC->PLLCFGR`, along with `HPRE`, `PPRE1`, and `PPRE2` prescaler tables) so I2C and USART timing registers automatically adapt to any system clock configuration.
+**File:** `stm32f407xx.h`
 
-| API Prototype | Description |
-| :--- | :--- |
-| `uint32_t RCC_GetPCLK1Value(void)` | Returns the active **APB1** peripheral clock frequency in Hz (used by `I2C1`–`I2C3`, `USART2`–`USART3`, and `UART4`–`UART5`). |
-| `uint32_t RCC_GetPCLK2Value(void)` | Returns the active **APB2** peripheral clock frequency in Hz (used by `USART1` and `USART6`). |
+Defines the foundational hardware abstraction layer directly from the STM32F407 Reference Manual (RM0090).
+
+### ARM Cortex-M4 NVIC Registers
+
+Direct register pointers for:
+
+| Register | Base Address |
+|---|---|
+| NVIC_ISER0–ISER3 | `0xE000E100` |
+| NVIC_ICER0–ICER3 | `0xE000E180` |
+| NVIC Priority Registers | `0xE000E400` |
+
+Additional definitions:
+
+- `NO_OF_PR_IMPLEMENTED = 4` priority bits.
+- `NVIC_IRQ_PRI0` through `NVIC_IRQ_PRI15` macros.
+
+### Memory and Bus Map
+
+Includes base addresses for:
+
+- Main Flash: `0x08000000`
+- SRAM1: `0x20000000`
+- SRAM2: `0x2001C000`
+- System ROM: `0x1FFF0000`
+- APB1 and APB2
+- AHB1 and AHB2
+
+### Peripheral Register Structures
+
+Custom volatile register structures (`*_RegDef_t`) for:
+
+- GPIOA–GPIOI
+- RCC
+- EXTI
+- SYSCFG
+- SPI1–SPI4
+- I2C1–I2C3
+- USART1–USART3
+- UART4–UART5
+- USART6
+
+### Clock Control and IRQ Definitions
+
+Includes:
+
+- Peripheral clock enable/disable macros (`*_PCLK_EN()` / `*_PCLK_DI()`).
+- `GPIO_BASEADDR_TO_CODE(x)` port-to-EXTI mapper.
+- Interrupt vector definitions (`IRQNO_EXTI0` through `IRQNO_USART6`).
+- Peripheral register bit-position macros.
 
 ---
 
-## GPIO & EXTI Driver (`stm32f407xx_gpio_driver`)
+# 2. RCC Clock Driver
 
-### Configuration Structures
-* **`GPIO_PinConfig_t`:** `GPIO_PinNumber` (`GPIO_PIN_NO_0`–`15`), `GPIO_PinMode` (`GPIO_MODE_IN`, `OUT`, `ALTFN`, `ANALOG`, `IT_FT`, `IT_RT`, `IT_FRT`), `GPIO_PinPuPdControl` (`GPIO_NO_PUPD`, `PU`, `PD`), `GPIO_PinOPType` (`GPIO_OTYPE_PP`, `OD`), `GPIO_PinSpeed` (`GPIO_SPEED_LOW`, `MEDIUM`, `HIGH`, `VERY_HIGH`), `GPIO_PinAltFunMode` (`GPIO_PIN_ALTFN_0`–`15`).
-* **`GPIO_Handle_t`:** Associates `*pGPIOx` (`GPIOA`–`GPIOI`) with `GPIO_PinConfig`.
+**Files:**
+- `stm32f407xx_rcc_driver.h`
+- `stm32f407xx_rcc_driver.c`
+
+Dynamically calculates the active peripheral clock frequencies by reading RCC configuration registers.
+
+### Supported Clock Sources
+
+- HSI – 16 MHz
+- HSE – 8 MHz
+- PLLCLK – Decoded using `RCC->PLLCFGR`
+
+The driver reads:
+
+- `RCC->CFGR` – Clock source and prescaler configuration.
+- `RCC->PLLCFGR` – PLL configuration.
+
+It decodes:
+
+- AHB prescaler (HPRE).
+- APB1 prescaler (PPRE1).
+- APB2 prescaler (PPRE2).
+
+This allows I2C and USART timing registers to adapt to the configured system clock.
 
 ### Supported APIs
 
-| Category | API Prototype | Functionality |
-| :--- | :--- | :--- |
-| **Clock & Init** | `GPIO_PeriClockControl(pGPIOx, EnorDi)`<br>`GPIO_Init(pGPIOHandle)`<br>`GPIO_DeInit(pGPIOx)` | Enables/disables AHB1 port clock; configures `MODER`, `OTYPER`, `OSPEEDR`, `PUPDR`, `AFR[0:1]`, or `SYSCFG->EXTICR` + `EXTI` trigger/mask registers; resets port via `RCC->AHB1RSTR`. |
-| **Data I/O** | `GPIO_ReadFromInputPin(pGPIOx, PinNumber)`<br>`GPIO_ReadFromInputPort(pGPIOx)`<br>`GPIO_WriteToOutputPin(pGPIOx, PinNumber, value)`<br>`GPIO_WriteToOutputPort(pGPIOx, value)`<br>`GPIO_ToggleOutputPin(pGPIOx, PinNumber)` | Reads single pin (`IDR`) or full 16-bit port; writes or XOR-toggles output pins (`ODR`) while preserving upper reserved bits. |
-| **Interrupts** | `GPIO_IRQConfig(IRQNumber, EnorDi)`<br>`GPIO_IT_PriorityConfig(IRQNumber, IRQPriority)`<br>`GPIO_IRQHandling(PinNumber)` | Configures NVIC `ISER`/`ICER` and `IPR` registers; clears pending interrupt flag in `EXTI->PR`. |
+| API | Description |
+|---|---|
+| `RCC_GetPCLK1Value()` | Returns active APB1 peripheral clock frequency in Hz. |
+| `RCC_GetPCLK2Value()` | Returns active APB2 peripheral clock frequency in Hz. |
+
+**Peripheral clock mapping:**
+
+| Bus | Connected Peripherals |
+|---|---|
+| APB1 | I2C1–I2C3, USART2–USART3, UART4–UART5 |
+| APB2 | USART1, USART6 |
 
 ---
 
-## SPI Driver (`stm32f407xx_spi_driver`)
+# 3. GPIO and EXTI Driver
 
-### Configuration Structures
-* **`SPI_Config_t`:** `SPI_DeviceMode` (`SPI_DEVICE_MODE_MASTER`, `SLAVE`), `SPI_BusConfig` (`SPI_BUS_CONFIG_FD`, `HD`, `SIM_RXONLY`), `SPI_DFF` (`SPI_DFF_8BITS`, `16BITS`), `SPI_CPHA` (`SPI_CPHA_LOW`, `HIGH`), `SPI_CPOL` (`SPI_CPOL_LOW`, `HIGH`), `SPI_SSM` (`SPI_SSM_DI`, `EN`), `SPI_Speed` (`SPI_SPEED_DIV2`–`DIV256`).
-* **`SPI_Handle_t`:** Holds `*pSPIx` (`SPI1`–`SPI3`), `SPIConfig`, TX/RX buffer pointers, byte counters (`TxLen`, `RxLen`), and non-blocking states (`SPI_READY`, `SPI_BUSY_IN_TX`, `SPI_BUSY_IN_RX`).
+**Files:**
+- `stm32f407xx_gpio_driver.h`
+- `stm32f407xx_gpio_driver.c`
 
-### Supported APIs
+Provides complete GPIO configuration, data I/O, and external interrupt handling.
 
-| Category | API Prototype | Functionality |
-| :--- | :--- | :--- |
-| **Setup & Control** | `SPI_PeriClockControl(pSPIx, EnorDi)`<br>`SPI_Init(pSPIHandle)` / `SPI_DeInit(pSPIx)`<br>`SPI_EnorDi(pSPIx, EnorDi)`<br>`SPI_SSIEnable(pSPIx, EnorDi)`<br>`SPI_SSOEEnable(pSPIx, EnorDi)` | Configures `CR1`/`CR2` parameters, toggles peripheral enable (`SPE`), manages internal slave select (`SSI` to prevent `MODF`), and controls hardware NSS output (`SSOE`). |
-| **Blocking I/O** | `SPI_SendData(pSPIx, pTxBuffer, Len)`<br>`SPI_ReceiveData(pSPIx, pRxBuffer, Len)` | Polls `TXE` / `RXNE` flags in `SR` and transfers 8-bit or 16-bit frames via `DR`. |
-| **Interrupt I/O** | `SPI_SendDataIT(pSPIHandle, pTxBuffer, Len)`<br>`SPI_ReceiveDataIT(pSPIHandle, pRxBuffer, Len)`<br>`SPI_IRQConfig(...)` / `SPI_IT_PriorityConfig(...)`<br>`SPI_IRQHandling(pHandle)` | Non-blocking transfers driven by `TXEIE`, `RXNEIE`, and `ERRIE` (Overrun error handling), invoking `SPI_ApplicationEventCallback()` on `SPI_EVENT_TX_CMPLT`, `RX_CMPLT`, or `OVR_ERR`. |
-| **Stream Cleanup** | `SPI_CloseTransmission(pHandle)`<br>`SPI_CloseReception(pHandle)`<br>`SPI_ClearOVRFlag(pSPIx)` | Disables buffer interrupts, resets handle state to `SPI_READY`, and clears overrun (`OVR`) flags via the `DR`-then-`SR` sequence. |
+## Configuration Structures
+
+### `GPIO_PinConfig_t`
+
+| Member | Description |
+|---|---|
+| `GPIO_PinNumber` | GPIO pin number (0–15). |
+| `GPIO_PinMode` | Input, output, alternate function, analog, or interrupt mode. |
+| `GPIO_PinPuPdControl` | No pull, pull-up, or pull-down. |
+| `GPIO_PinOPType` | Push-pull or open-drain. |
+| `GPIO_PinSpeed` | Low, medium, high, or very high. |
+| `GPIO_PinAltFunMode` | Alternate function selection (AF0–AF15). |
+
+### `GPIO_Handle_t`
+
+Associates the GPIO peripheral pointer (`pGPIOx`) with its pin configuration structure (`GPIO_PinConfig`).
+
+## Supported APIs
+
+### Clock and Initialization
+
+| API | Functionality |
+|---|---|
+| `GPIO_PeriClockControl()` | Enables/disables the AHB1 GPIO peripheral clock. |
+| `GPIO_Init()` | Configures GPIO registers and EXTI when required. |
+| `GPIO_DeInit()` | Resets the GPIO port using RCC AHB1 reset registers. |
+
+The initialization routine configures:
+
+- `MODER`
+- `OTYPER`
+- `OSPEEDR`
+- `PUPDR`
+- `AFR[0:1]`
+- `SYSCFG->EXTICR`
+- EXTI trigger and interrupt mask registers.
+
+### Data I/O
+
+| API | Functionality |
+|---|---|
+| `GPIO_ReadFromInputPin()` | Reads an individual pin using IDR. |
+| `GPIO_ReadFromInputPort()` | Reads the complete 16-bit input port. |
+| `GPIO_WriteToOutputPin()` | Writes to an individual output pin. |
+| `GPIO_WriteToOutputPort()` | Writes to the output port. |
+| `GPIO_ToggleOutputPin()` | Toggles an output pin while preserving other pins. |
+
+### Interrupt Handling
+
+| API | Functionality |
+|---|---|
+| `GPIO_IRQConfig()` | Enables/disables the corresponding NVIC interrupt. |
+| `GPIO_IT_PriorityConfig()` | Configures NVIC interrupt priority. |
+| `GPIO_IRQHandling()` | Handles EXTI interrupt pending flags. |
+
+The driver directly configures NVIC ISER/ICER and IPR registers and clears pending flags in `EXTI->PR`.
 
 ---
 
-## I2C Driver (`stm32f407xx_i2c_driver`)
+# 4. SPI Driver
 
-### Configuration Structures
-* **`I2C_Config_t`:** `I2C_SCLSpeed` (`I2C_SCL_SPEED_SM` 100 kHz, `FM2K` 200 kHz, `FM4K` 400 kHz), `I2C_DeviceAddress` (7-bit own address), `I2C_ACKControl` (`I2C_ACK_ENABLE`, `DISABLE`), `I2C_FMDutyCycle` (`I2C_FM_DUTY_2`, `I2C_FM_DUTY_16_9`).
-* **`I2C_Handle_t`:** Holds `*pI2Cx` (`I2C1`–`I2C3`), `I2C_Config`, TX/RX buffers & lengths, `TxRxState` (`I2C_READY`, `BUSY_IN_RX`, `BUSY_IN_TX`), target `DevAddr`, `RxSize`, and Repeated Start flag (`Sr`: `I2C_ENABLE_SR` / `I2C_DISABLE_SR`).
+**Files:**
+- `stm32f407xx_spi_driver.h`
+- `stm32f407xx_spi_driver.c`
 
-### Supported APIs
+Implements master/slave SPI communication with blocking and interrupt-driven data transfer.
 
-| Category | API Prototype | Functionality |
-| :--- | :--- | :--- |
-| **Setup & Control** | `I2C_PeriClockControl(pI2Cx, EnorDi)`<br>`I2C_Init(pI2CHandle)` / `I2C_DeInit(pI2Cx)`<br>`I2C_EnorDi(pI2Cx, EnorDi)`<br>`I2C_ManageAcking(pI2Cx, EnorDi)` | Computes `CR2->FREQ`, `CCR` (Standard/Fast duty cycles), and `TRISE` automatically from `RCC_GetPCLK1Value()`; programs 7-bit `OAR1` and manages hardware ACK generation. |
-| **Master Blocking** | `I2C_MasterSendData(pI2CHandle, pTxBuffer, Len, SlaveAddr)`<br>`I2C_MasterReceiveData(pI2CHandle, pRxBuffer, Len, SlaveAddr)` | Executes `START` (`SB`), 7-bit address phase (`ADDR`), single-byte and multi-byte NACK-before-STOP sequences, `TXE`/`BTF` checks, and `STOP`. |
-| **Master Interrupt** | `I2C_MasterSendDataIT(..., Sr)`<br>`I2C_MasterReceiveDataIT(..., Sr)`<br>`I2C_CloseSendData(...)` / `I2C_CloseReceiveData(...)` | Non-blocking state machine supporting Repeated Start (`Sr`), enabling `ITEVFEN`, `ITBUFEN`, and `ITERREN`. |
-| **Slave I/O** | `I2C_SlaveSendData(pI2Cx, data)`<br>`I2C_SlaveReceiveData(pI2Cx)` | Byte-level `DR` read/write used inside `I2C_ApplicationEventCallback()` on `I2C_EV_DATA_REQ` and `I2C_EV_DATA_RCV`. |
-| **Event & Error ISRs** | `I2C_IRQConfig(...)` / `I2C_IT_PriorityConfig(...)`<br>`I2C_EV_IRQHandling(pI2CHandle)`<br>`I2C_ER_IRQHandling(pI2CHandle)` | Handles `SB`, `ADDR`, `BTF`, `STOPF`, `TXE`, and `RXNE` events plus `BERR`, `ARLO`, `AF`, `OVR`, and `TIMEOUT` errors via `I2C_ApplicationEventCallback()`. |
+## Configuration Structures
+
+### `SPI_Config_t`
+
+| Member | Supported Configuration |
+|---|---|
+| `SPI_DeviceMode` | Master / Slave |
+| `SPI_BusConfig` | Full Duplex / Half Duplex / Simplex RX |
+| `SPI_DFF` | 8-bit / 16-bit |
+| `SPI_CPHA` | Low / High |
+| `SPI_CPOL` | Low / High |
+| `SPI_SSM` | Software NSS enabled / disabled |
+| `SPI_Speed` | Clock prescaler DIV2–DIV256 |
+
+### `SPI_Handle_t`
+
+Maintains:
+
+- SPI peripheral pointer (`pSPIx`).
+- SPI configuration structure.
+- TX/RX buffer pointers.
+- TX/RX transfer counters (`TxLen`, `RxLen`).
+- Non-blocking transfer states:
+  - `SPI_READY`
+  - `SPI_BUSY_IN_TX`
+  - `SPI_BUSY_IN_RX`
+
+## Supported APIs
+
+### Setup and Control
+
+| API | Functionality |
+|---|---|
+| `SPI_PeriClockControl()` | Controls SPI peripheral clock. |
+| `SPI_Init()` | Configures SPI CR1 and CR2 registers. |
+| `SPI_DeInit()` | Resets the SPI peripheral. |
+| `SPI_EnorDi()` | Enables/disables SPI using SPE. |
+| `SPI_SSIEnable()` | Controls internal slave select. |
+| `SPI_SSOEEnable()` | Controls hardware NSS output. |
+
+### Blocking Data Transfer
+
+| API | Functionality |
+|---|---|
+| `SPI_SendData()` | Polls TXE and transmits data. |
+| `SPI_ReceiveData()` | Polls RXNE and receives data. |
+
+Supports both 8-bit and 16-bit data frames through the SPI data register (DR).
+
+### Interrupt-Driven Data Transfer
+
+| API | Functionality |
+|---|---|
+| `SPI_SendDataIT()` | Starts non-blocking transmission. |
+| `SPI_ReceiveDataIT()` | Starts non-blocking reception. |
+| `SPI_IRQConfig()` | Configures SPI NVIC interrupt. |
+| `SPI_IT_PriorityConfig()` | Configures interrupt priority. |
+| `SPI_IRQHandling()` | Processes SPI interrupt events. |
+
+Interrupt-driven transfers use:
+
+- TXEIE – Transmit buffer empty interrupt.
+- RXNEIE – Receive buffer not empty interrupt.
+- ERRIE – Error interrupt enable.
+
+Application callbacks:
+
+- `SPI_EVENT_TX_CMPLT`
+- `SPI_EVENT_RX_CMPLT`
+- `SPI_EVENT_OVR_ERR`
+
+### Stream Cleanup and Error Handling
+
+| API | Functionality |
+|---|---|
+| `SPI_CloseTransmission()` | Disables TX interrupts and resets transfer state. |
+| `SPI_CloseReception()` | Disables RX interrupts and resets transfer state. |
+| `SPI_ClearOVRFlag()` | Clears overrun using the DR-then-SR read sequence. |
 
 ---
 
-## USART / UART Driver (`stm32f407xx_usart_driver`)
+# 5. I2C Driver
 
-### Configuration Structures
-* **`USART_Config_t`:** `USART_Mode` (`USART_MODE_ONLY_TX`, `ONLY_RX`, `TXRX`), `USART_Baud` (`USART_STD_BAUD_1200` up to `USART_STD_BAUD_3M`), `USART_NoOfStopBits` (`USART_STOPBITS_1`, `0_5`, `2`, `1_5`), `USART_WordLength` (`USART_WORDLEN_8BITS`, `9BITS`), `USART_ParityControl` (`USART_PARITY_DISABLE`, `EN_EVEN`, `EN_ODD`), `USART_HWFlowControl` (`USART_HW_FLOW_CTRL_NONE`, `CTS`, `RTS`, `CTS_RTS`).
-* **`USART_Handle_t`:** Holds `*pUSARTx` (`USART1`–`USART3`, `UART4`–`UART5`, `USART6`), `USART_Config`, TX/RX buffers, lengths, and independent `TxBusyState` / `RxBusyState` flags.
+**Files:**
+- `stm32f407xx_i2c_driver.h`
+- `stm32f407xx_i2c_driver.c`
 
-### Supported APIs
+Implements I2C master and slave communication with blocking and interrupt-driven transfer support.
 
-| Category | API Prototype | Functionality |
-| :--- | :--- | :--- |
-| **Setup & Baud** | `USART_PeriClockControl(pUSARTx, EnorDi)`<br>`USART_Init(pUSARTHandle)` / `USART_DeInit(pUSARTx)`<br>`USART_EnorDi(pUSARTx, EnOrDi)`<br>`USART_SetBaudRate(pUSARTx, BaudRate)` | Configures `CR1` (`TE`/`RE`, word length, parity), `CR2` (stop bits), `CR3` (`CTSE`/`RTSE`), and calculates `BRR` mantissa & fraction for 8x or 16x oversampling using `PCLK1`/`PCLK2`. |
-| **Blocking & IT I/O** | `USART_SendData(...)` / `USART_ReceiveData(...)`<br>`USART_SendDataIT(...)` / `USART_ReceiveDataIT(...)` | Supports both 8-bit and 9-bit frames (masking parity bit when enabled) in polling or interrupt-driven modes. |
-| **Flags & ISRs** | `USART_GetFlagStatus(pUSARTx, FlagName)`<br>`USART_ClearFlag(pUSARTx, StatusFlagName)`<br>`USART_IRQInterruptConfig(...)` / `USART_IRQPriorityConfig(...)`<br>`USART_IRQHandling(pHandle)` | Handles `TC`, `TXE`, `RXNE`, `CTS`, `IDLE`, and error flags (`ORE`, `FE`, `NE`), notifying the application via `USART_ApplicationEventCallback()`. |
+## Configuration Structures
+
+### `I2C_Config_t`
+
+| Member | Supported Configuration |
+|---|---|
+| `I2C_SCLSpeed` | Standard Mode: 100 kHz |
+| | Fast Mode: 200 kHz / 400 kHz |
+| `I2C_DeviceAddress` | 7-bit own device address. |
+| `I2C_ACKControl` | ACK enabled / disabled. |
+| `I2C_FMDutyCycle` | Duty cycle 2 or 16/9. |
+
+### `I2C_Handle_t`
+
+Maintains:
+
+- I2C peripheral pointer (`pI2Cx`).
+- I2C configuration.
+- TX/RX buffer pointers and lengths.
+- Transfer state (`I2C_READY`, `BUSY_IN_RX`, `BUSY_IN_TX`).
+- Target device address (`DevAddr`).
+- Receive size (`RxSize`).
+- Repeated START control (`Sr`).
+
+## Supported APIs
+
+### Setup and Control
+
+| API | Functionality |
+|---|---|
+| `I2C_PeriClockControl()` | Controls I2C peripheral clock. |
+| `I2C_Init()` | Configures I2C timing and control registers. |
+| `I2C_DeInit()` | Resets I2C peripheral. |
+| `I2C_EnorDi()` | Enables/disables I2C peripheral. |
+| `I2C_ManageAcking()` | Enables/disables hardware ACK generation. |
+
+The driver automatically calculates:
+
+- CR2 FREQ.
+- CCR timing values.
+- TRISE.
+- 7-bit own address using OAR1.
+
+Timing calculations use `RCC_GetPCLK1Value()`.
+
+### Blocking Master Communication
+
+| API | Functionality |
+|---|---|
+| `I2C_MasterSendData()` | Sends data to a slave device. |
+| `I2C_MasterReceiveData()` | Receives data from a slave device. |
+
+Implements:
+
+- START condition (SB).
+- 7-bit address transmission (ADDR).
+- TXE/BTF status checks.
+- Single-byte and multi-byte receive handling.
+- NACK-before-STOP sequence.
+- STOP condition generation.
+
+### Interrupt-Driven Master Communication
+
+| API | Functionality |
+|---|---|
+| `I2C_MasterSendDataIT()` | Starts interrupt-driven master transmission. |
+| `I2C_MasterReceiveDataIT()` | Starts interrupt-driven master reception. |
+| `I2C_CloseSendData()` | Closes transmission. |
+| `I2C_CloseReceiveData()` | Closes reception. |
+
+Supports repeated START conditions (`Sr`) and uses:
+
+- ITEVFEN – Event interrupt enable.
+- ITBUFEN – Buffer interrupt enable.
+- ITERREN – Error interrupt enable.
+
+### Slave Communication
+
+| API | Functionality |
+|---|---|
+| `I2C_SlaveSendData()` | Writes a byte to the I2C data register. |
+| `I2C_SlaveReceiveData()` | Reads a byte from the I2C data register. |
+
+Used inside `I2C_ApplicationEventCallback()`.
+
+Supported events:
+
+- `I2C_EV_DATA_REQ`
+- `I2C_EV_DATA_RCV`
+
+### Event and Error Interrupt Handling
+
+| API | Functionality |
+|---|---|
+| `I2C_IRQConfig()` | Configures NVIC interrupt. |
+| `I2C_IT_PriorityConfig()` | Configures interrupt priority. |
+| `I2C_EV_IRQHandling()` | Handles I2C event interrupts. |
+| `I2C_ER_IRQHandling()` | Handles I2C error interrupts. |
+
+Supported event flags:
+
+- SB
+- ADDR
+- BTF
+- STOPF
+- TXE
+- RXNE
+
+Supported error flags:
+
+- BERR
+- ARLO
+- AF
+- OVR
+- TIMEOUT
+
+Application notifications are provided through `I2C_ApplicationEventCallback()`.
 
 ---
 
-## Quick-Start Integration & Examples
+# 6. USART / UART Driver
 
-### Project Setup (STM32CubeIDE / ARM GCC)
-1. Copy `Drivers/Inc` and `Drivers/Src` into your STM32F407 project directory.
-2. Add `Drivers/Inc` under **Project Properties → C/C++ Build → Settings → MCU GCC Compiler → Include paths**.
-3. Ensure `Drivers/Src` is registered as a **Source Location** so all `.c` driver files compile and link cleanly.
-4. Include `#include "stm32f407xx.h"` in your application source files—it automatically includes all peripheral driver headers.
+**Files:**
+- `stm32f407xx_usart_driver.h`
+- `stm32f407xx_usart_driver.c`
 
-### Example: Toggling Onboard Green LED (`PD12`) on STM32F407G-DISC1
+Implements USART/UART communication with configurable baud rate, framing, polling, and interrupt-driven data transfer.
+
+## Configuration Structures
+
+### `USART_Config_t`
+
+| Member | Supported Configuration |
+|---|---|
+| `USART_Mode` | TX / RX / TXRX |
+| `USART_Baud` | 1200 baud up to 3 Mbps |
+| `USART_NoOfStopBits` | 1, 0.5, 2, 1.5 |
+| `USART_WordLength` | 8-bit / 9-bit |
+| `USART_ParityControl` | Disabled / Even / Odd |
+| `USART_HWFlowControl` | None / CTS / RTS / CTS-RTS |
+
+### `USART_Handle_t`
+
+Maintains:
+
+- USART peripheral pointer (`pUSARTx`).
+- USART configuration.
+- TX/RX buffer pointers.
+- TX/RX transfer lengths.
+- Independent `TxBusyState` and `RxBusyState`.
+
+## Supported APIs
+
+### Setup and Baud Rate Configuration
+
+| API | Functionality |
+|---|---|
+| `USART_PeriClockControl()` | Controls USART peripheral clock. |
+| `USART_Init()` | Configures USART control registers. |
+| `USART_DeInit()` | Resets USART peripheral. |
+| `USART_EnorDi()` | Enables/disables USART. |
+| `USART_SetBaudRate()` | Configures baud rate dynamically. |
+
+Configures:
+
+- CR1 – TE, RE, word length, parity.
+- CR2 – Stop bits.
+- CR3 – Hardware flow control (CTSE/RTSE).
+- BRR – Baud rate register.
+
+Supports fractional baud rate generation with OVER8/OVER16 oversampling using APB1/APB2 clock frequencies.
+
+### Blocking and Interrupt-Driven Data Transfer
+
+| API | Functionality |
+|---|---|
+| `USART_SendData()` | Blocking transmission. |
+| `USART_ReceiveData()` | Blocking reception. |
+| `USART_SendDataIT()` | Interrupt-driven transmission. |
+| `USART_ReceiveDataIT()` | Interrupt-driven reception. |
+
+Supports 8-bit and 9-bit frames, including parity-bit masking when enabled.
+
+### Flags and Interrupt Handling
+
+| API | Functionality |
+|---|---|
+| `USART_GetFlagStatus()` | Reads USART status flags. |
+| `USART_ClearFlag()` | Clears applicable USART status flags. |
+| `USART_IRQInterruptConfig()` | Configures USART NVIC interrupt. |
+| `USART_IRQPriorityConfig()` | Configures interrupt priority. |
+| `USART_IRQHandling()` | Handles USART interrupt events. |
+
+Supported events and flags:
+
+- TC – Transmission complete.
+- TXE – Transmit data register empty.
+- RXNE – Receive data register not empty.
+- CTS – Clear to send.
+- IDLE – Idle line detection.
+- ORE – Overrun error.
+- FE – Framing error.
+- NE – Noise error.
+
+Application notifications are provided through `USART_ApplicationEventCallback()`.
+
+---
+
+# Quick-Start Integration
+
+## Project Setup – STM32CubeIDE / ARM GCC
+
+Follow these steps to integrate the driver suite into an STM32CubeIDE project.
+
+**Step 1 – Copy Driver Files**
+
+Copy the following directories into your STM32F407 project:
+
+```text
+Drivers/Inc
+Drivers/Src
+```
+
+**Step 2 – Configure Include Paths**
+
+Navigate to:
+
+```text
+Project Properties
+    → C/C++ Build
+        → Settings
+            → MCU GCC Compiler
+                → Include paths
+```
+
+Add:
+
+```text
+Drivers/Inc
+```
+
+**Step 3 – Add Source Files**
+
+Ensure all `.c` files inside `Drivers/Src` are included in the project build.
+
+**Step 4 – Include the Device Header**
+
+Include the main device header in your application source files:
+
+```c
+#include "stm32f407xx.h"
+```
+
+This header provides access to the peripheral register definitions and driver APIs.
+
+---
+
+# Example Application
+
+## Blinking the Onboard Green LED – PD12
+
+The STM32F407G-DISC1 Discovery board has an onboard green LED connected to **GPIOD Pin 12**.
+
+### Application Code
+
 ```c
 #include "stm32f407xx.h"
 
 int main(void)
 {
     GPIO_Handle_t GpioLed;
+
     GpioLed.pGPIOx = GPIOD;
+
     GpioLed.GPIO_PinConfig.GPIO_PinNumber = GPIO_PIN_NO_12;
     GpioLed.GPIO_PinConfig.GPIO_PinMode = GPIO_MODE_OUT;
     GpioLed.GPIO_PinConfig.GPIO_PinSpeed = GPIO_SPEED_HIGH;
@@ -153,12 +596,43 @@ int main(void)
     GpioLed.GPIO_PinConfig.GPIO_PinPuPdControl = GPIO_NO_PUPD;
 
     GPIO_PeriClockControl(GPIOD, ENABLE);
+
     GPIO_Init(&GpioLed);
 
     while (1)
     {
         GPIO_ToggleOutputPin(GPIOD, GPIO_PIN_NO_12);
+
         for (volatile uint32_t i = 0; i < 500000; i++);
     }
 }
 ```
+
+### Expected Output
+
+The onboard green LED (PD12) continuously toggles ON and OFF.
+
+---
+
+## Project Highlights
+
+- [x] Custom STM32F407 device header.
+- [x] Register-level GPIO configuration.
+- [x] External interrupt (EXTI) support.
+- [x] Dynamic RCC clock frequency calculation.
+- [x] SPI master/slave communication.
+- [x] SPI blocking and interrupt-driven transfers.
+- [x] I2C master/slave communication.
+- [x] I2C blocking and interrupt-driven transfers.
+- [x] USART/UART polling and interrupt-driven communication.
+- [x] Direct NVIC configuration.
+- [x] No STM32 HAL dependency.
+
+---
+
+**Target MCU:** STM32F407VGT6  
+**Development Board:** STM32F407G-DISC1 Discovery  
+**Programming Language:** Embedded C  
+**Development Environment:** STM32CubeIDE / ARM GCC  
+**Driver Architecture:** Bare-Metal, Register-Level
+
