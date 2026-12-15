@@ -45,7 +45,7 @@ uint32_t RCC_GetPCLK1Value(void){
 		apb1p =1;
 	}
 	else{
-		apb1p = APB1_PreScaler[temp-4];
+		apb1p = APB1_PreScaler[temp2-4];
 	}
 
 	pclk1 = (SystemClk/ahbp)/apb1p;
