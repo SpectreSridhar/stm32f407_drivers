@@ -76,12 +76,12 @@ typedef struct{
  */
 #define SPI_SPEED_DIV2    0
 #define SPI_SPEED_DIV4    1
-#define SPI_SPEED_DIV8    1
-#define SPI_SPEED_DIV16   1
-#define SPI_SPEED_DIV32   1
-#define SPI_SPEED_DIV64   1
-#define SPI_SPEED_DIV128  1
-#define SPI_SPEED_DIV256  1
+#define SPI_SPEED_DIV8    2
+#define SPI_SPEED_DIV16   3
+#define SPI_SPEED_DIV32   4
+#define SPI_SPEED_DIV64   5
+#define SPI_SPEED_DIV128  6
+#define SPI_SPEED_DIV256  7
 
 
 
