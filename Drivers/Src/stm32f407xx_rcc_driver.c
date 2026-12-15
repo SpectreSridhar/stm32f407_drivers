@@ -8,9 +8,9 @@
 uint16_t AHB_PreScaler[9] = {2, 4, 6, 8, 16, 64, 128, 256, 512};
 uint16_t APB1_PreScaler[4] = {2, 4, 8, 16};
 uint8_t  APB2_PreScaler[4] = {2, 4, 8, 16};
-uint8_t RCC_GetPLLOutput();
+uint32_t RCC_GetPLLOutput();
 
-uint8_t RCC_GetPLLOutput(){
+uint32_t RCC_GetPLLOutput(){
 	return;
 }
 
